@@ -1,255 +1,68 @@
-# Xray Exporter
+# XConnect Proxy
 
-An exporter that collects Xray _(and V2Ray)_ metrics over its Stats API and exports them to Prometheus. It also provides enhanced user activity metrics by parsing access logs.
+XConnect Proxy is a derivative of two upstream projects, [Xray-core](https://github.com/XTLS/Xray-core) and [xray-exporter](https://github.com/compassvpn/xray-exporter). It embeds Xray-core and the exporter in a single process, combining proxy services with traffic statistics, Prometheus metrics, and user activity metrics from access logs. The embedded core is currently built from the [ai-workspace-xstream Xray-core fork](https://github.com/ai-workspace-xstream/Xray-core).
+
+The project includes its own SIGHUP configuration reload implementation, which validates the new configuration before switching the embedded Xray instance and preserves cumulative traffic counters across reloads.
+
+Linux binaries are built with CGO disabled for amd64, arm64, and LoongArch 64-bit (loong64). The loong64 target has been cross-compiled and still requires validation on LoongArch hardware.
 
 ## Features
 
-- **Runtime Metrics**: Memory usage, goroutines, uptime, GC stats
-- **Traffic Statistics**: Per-user, per-inbound, per-outbound data transfer metrics  
-- **User Activity Metrics**: Real-time user counts, connection patterns
-- **Domain Analytics**: Most requested domains and direct IP access tracking
-- **GeoIP Intelligence**: Automated Top ASNs, Countries, and Cities tracking with auto-downloading databases
-- **Outbound Routing**: Traffic distribution across different outbound connections (includes blocked requests)
-- **High Performance**: Optimized log parsing with circular buffers and LRU caching
-- **Adaptive buffers**: Connection buffer sized by the time window and grown lazily as traffic arrives
-- **Cross-platform**: Supports Linux, macOS, Windows with proper log rotation detection
+- Run the embedded Xray-core and exporter in a single process.
+- Export runtime and traffic statistics to Prometheus, with optional per-user metrics.
+- Parse Xray access logs for user activity, destination, and GeoIP metrics.
+- Reload the embedded Xray configuration on SIGHUP and retain cumulative traffic counters.
+- Collect and optionally push billing snapshots when configured.
 
-## Quick Start
+## Build and releases
 
-### Binaries
+Release artifacts use the existing `xray-exporter-linux-<arch>` binary naming convention. Linux builds target amd64, arm64, and loong64 with `CGO_ENABLED=0`. LoongArch support is cross-compiled and has not yet been validated on hardware.
 
-The latest binaries are made available on the [GitHub Releases Page](https://github.com/compassvpn/xray-exporter/releases/latest).
+[View XConnect Proxy releases](https://github.com/ai-workspace-xstream/xconnect-proxy/releases).
 
-### Docker
+To build locally with Go 1.27:
 
-You can also find the Docker images built automatically by CI from [GitHub Container Registry](https://github.com/compassvpn/xray-exporter/pkgs/container/xray-exporter). The images are made for multi-arch.
-
-```bash
-docker run --rm -it --read-only ghcr.io/compassvpn/xray-exporter:latest
+```sh
+CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -o xray-exporter-linux-amd64 .
+CGO_ENABLED=0 GOOS=linux GOARCH=arm64 go build -o xray-exporter-linux-arm64 .
+CGO_ENABLED=0 GOOS=linux GOARCH=loong64 go build -o xray-exporter-linux-loong64 .
 ```
 
-Available tags:
-- main _(Latest commit: may not be stable)_
-- latest _(Recommended: Points to latest stable build)_
-- 0.0.1 _(And any version number)_
+The existing container workflow targets Linux amd64, arm64, and arm/v7. Its image entrypoint is `xray-exporter`.
 
-### Grafana Dashboard
+## Run the embedded proxy
 
-Our CompassVPN Grafana dashboard is available [here](https://grafana.com/grafana/dashboards/23181-compassvpn-dashboard/). Please refer to the Grafana docs to get the steps for importing dashboards from JSON files.
+Configure Xray using its normal configuration format. Enable `stats` and the relevant `policy` counters in the configuration to collect traffic statistics. An Xray Stats API listener is not required for embedded metrics because the exporter reads the in-memory stats manager.
 
-## Command Line Options
+```sh
+# Validate the configuration.
+xray-exporter run -test -c /etc/xray/config.json
 
-You can view all available command line options by running:
-
-```bash
-xray-exporter -h
+# Run Xray and expose metrics on a local address.
+xray-exporter run -c /etc/xray/config.json \
+  -listen 127.0.0.1:9550 \
+  -user-traffic-metrics
 ```
 
-Available options:
+In `run` mode the metrics listener is disabled unless configured with `-listen`. The default metrics path is `/scrape`. Use `-log-path` to enable access-log activity metrics and `-disable-geoip-download` when GeoIP databases are managed separately. Run `xray-exporter run -h` for the full set of options.
 
-```
-Usage:
-  xray-exporter [OPTIONS]
+The standalone exporter interface remains available through `xray-exporter --help` and can read statistics from an external Xray Stats API using `--xray-endpoint`.
 
-Application Options:
-  -l, --listen=[ADDR]:PORT         Listen address (default: :9550)
-  -m, --metrics-path=PATH          Metrics path (default: /scrape)
-  -e, --xray-endpoint=HOST:PORT    Xray API endpoint (default: 127.0.0.1:8080)
-  -t, --scrape-timeout=N           The timeout in seconds for every individual scrape (default: 3)
-  -u, --user-traffic-metrics       Export per-user traffic byte counters
-                                   (high cardinality: one series per user)
-  -p, --log-path=PATH              Path to Xray access log file (empty to disable user metrics) 
-                                   (default: /var/log/xray/access.log)
-  -w, --log-time-window=N          Time window in minutes for user metrics (default: 5)
-  -g, --geoip-dir=PATH             Directory for GeoLite2 databases (default: .)
-      --version                    Display the version and exit
-      --log-level=LEVEL            Log level: error, warn, info, debug
-                                   (env: LOG_LEVEL) (default: warn)
+## Configuration reload
 
-Help Options:
-  -h, --help                       Show this help message
-```
+Send SIGHUP to the running embedded process after updating its configuration. The process validates the candidate before closing the previous Xray instance. It then starts the new instance and attempts to restore the previous single-file configuration if startup fails. Existing connections can be interrupted during the switch. Traffic counter totals are carried forward across reloads.
 
-### User Activity Metrics
+## Prometheus
 
-The exporter can parse Xray access logs to provide additional user activity insights:
-
-- **`--log-path`**: Path to Xray access log file. Set to empty string to disable user metrics.
-- **`--log-time-window`**: Time window in minutes for user activity metrics (default: 5 minutes).
-
-These metrics help you understand user behavior, popular domains, and traffic patterns in real-time.
-
-## Tutorial
-
-Before we start, let's assume you have already set up Prometheus and Grafana.
-
-First, you need to make sure the API and statistics-related features have been enabled in your Xray _(or V2Ray)_ config file. For example:
-
-```json
-{
-  "routing": {
-    "rules": [
-      {
-        "inboundTag": [
-          "api"
-        ],
-        "outboundTag": "api"
-      }
-    ]
-  },
-  "policy": {
-    "levels": {
-      "0": {
-        "statsUserUplink": true,
-        "statsUserDownlink": true
-      }
-    },
-    "system": {
-      "statsInboundUplink": true,
-      "statsInboundDownlink": true,
-      "statsOutboundUplink": true,
-      "statsOutboundDownlink": true
-    }
-  },
-  "stats": {},
-  "api": {
-    "tag": "api",
-    "services": [
-      "StatsService"
-    ]
-  },
-  "inbounds": [
-    {
-      "tag": "api",
-      "listen": "127.0.0.1",
-      "port": 54321,
-      "protocol": "dokodemo-door",
-      "settings": {
-        "address": "127.0.0.1"
-      }
-    },
-    {
-      "tag": "inbound-1",
-      "port": 12345,
-      "protocol": "vmess",
-      "settings": {
-        "clients": [
-          {
-            "email": "email",
-            "id": "uuid",
-            "level": 0
-          }
-        ]
-      }
-    }
-  ],
-  "outbounds": [
-    {
-      "tag": "direct",
-      "protocol": "freedom",
-      "settings": {}
-    }
-  ]
-}
-```
-
-As you can see, we opened two inbounds in the configuration above. The first inbound listens on port 54321 on localhost and handles the API calls, which is the endpoint that the exporter scrapes. The second inbound accepts VMess connections from the user `email`. If you'd like to run Xray/V2Ray and an exporter on different machines, consider using `0.0.0.0` instead of `127.0.0.1`, but be careful with the security risks.
-
-Additionally, you should also enable `stats`, `api`, and `policy` settings, and set up proper routing rules to get traffic statistics working. For more information, please visit [xray-core API docs](https://xtls.github.io/config/api.html) and [xray-core Stats docs](https://xtls.github.io/en/config/stats.html).
-
-### Enable Access Log (Optional)
-
-To get user activity metrics, enable access logging in your Xray config:
-
-```json
-{
-  "log": {
-    "access": "/var/log/xray/access.log",
-    "error": "/var/log/xray/error.log",
-    "loglevel": "warning"
-  }
-}
-```
-
-The exporter will automatically parse this log file to provide additional metrics about user activity, popular domains, and traffic patterns.
-
-### GeoIP Tracking
-
-The exporter automatically downloads and maintains the latest GeoLite2 databases (ASN, Country, City) from [P3TERX/GeoLite.mmdb](https://github.com/P3TERX/GeoLite.mmdb) on startup. No manual setup is required.
-
-These databases enable high-precision tracking of:
-- **Top ASNs**: Identify which networks your users are coming from.
-- **Top Countries**: See geographic distribution by country.
-- **Top Cities**: Granular city-level connection statistics.
-
-### Start the Exporter
-
-```bash
-# Basic usage (gRPC metrics only)
-xray-exporter --xray-endpoint "127.0.0.1:54321"
-
-# With user activity metrics from logs
-xray-exporter --xray-endpoint "127.0.0.1:54321" --log-path "/var/log/xray/access.log"
-
-# With custom time window for user metrics
-xray-exporter --xray-endpoint "127.0.0.1:54321" --log-time-window 10
-
-# Or with Docker
-docker run --rm -d --read-only \
-  -v /var/log/xray:/var/log/xray:ro \
-  ghcr.io/compassvpn/xray-exporter:latest \
-  --xray-endpoint "xray:54321" \
-  --log-path "/var/log/xray/access.log"
-```
-
-The logs signify that the exporter started to listen on the default address (`:9550`).
-
-```plain
-Xray Exporter XXX-a1b2c3d (built 2025-01-01T21:00:00Z)
-time="2025-01-15T10:30:45Z" level=info msg="Log parser started successfully"
-time="2025-01-15T10:30:45Z" level=info msg="Server starting on :9550"
-```
-
-Use `--listen` option if you'd like to change the listen address or port. You can open `http://ip:9550` in your browser:
-
-Click the `Scrape Xray Metrics` and the exporter will expose all metrics, including Xray/V2Ray runtime and statistics data in the Prometheus metrics format, for example:
-
-```shell
-...
-# HELP xray_up Indicate scrape succeeded or not
-# TYPE xray_up gauge
-xray_up 1
-# HELP xray_uptime_seconds Xray uptime in seconds
-# TYPE xray_uptime_seconds gauge
-xray_uptime_seconds 150624
-
-# User activity metrics (if log parsing enabled)
-# HELP xray_unique_users Number of unique users in time window
-# TYPE xray_unique_users gauge
-xray_unique_users 42
-# HELP xray_total_connections Total number of connections in time window
-# TYPE xray_total_connections gauge  
-xray_total_connections 1337
-...
-```
-
-If `xray_up 1` doesn't exist in the response, that means the scrape failed. Please check out the logs (STDOUT or STDERR) of Xray Exporter for more detailed information.
-
-We have the metrics exposed. Now let Prometheus scrape these data points and visualize them with Grafana. Here is an example Prometheus configuration:
+Point Prometheus at the configured listener and metrics path.
 
 ```yaml
-global:
-  scrape_interval: 15s
-  scrape_timeout: 5s
-
 scrape_configs:
-  - job_name: xray
+  - job_name: xconnect-proxy
     metrics_path: /scrape
     static_configs:
-      - targets: [IP:9550]
+      - targets: ["127.0.0.1:9550"]
 ```
-
-To learn more about Prometheus, please visit the [official docs](https://prometheus.io/docs/prometheus/latest/configuration/configuration/).
 
 ## Available Metrics
 
