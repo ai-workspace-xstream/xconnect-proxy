@@ -1,6 +1,6 @@
-# Xray Exporter
+# XConnect Proxy
 
-An exporter that collects Xray _(and V2Ray)_ metrics over its Stats API and exports them to Prometheus. It also provides enhanced user activity metrics by parsing access logs.
+XConnect Proxy is a derivative of two upstream projects, [Xray-core](https://github.com/XTLS/Xray-core) and [xray-exporter](https://github.com/compassvpn/xray-exporter). It embeds Xray-core and the exporter in a single process, combining proxy services with traffic statistics, Prometheus metrics, and user activity metrics from access logs. The embedded core is currently built from the [ai-workspace-xstream Xray-core fork](https://github.com/ai-workspace-xstream/Xray-core).
 
 ## Features
 
