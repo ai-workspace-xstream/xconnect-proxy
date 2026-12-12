@@ -2,6 +2,10 @@
 
 XConnect Proxy is a derivative of two upstream projects, [Xray-core](https://github.com/XTLS/Xray-core) and [xray-exporter](https://github.com/compassvpn/xray-exporter). It embeds Xray-core and the exporter in a single process, combining proxy services with traffic statistics, Prometheus metrics, and user activity metrics from access logs. The embedded core is currently built from the [ai-workspace-xstream Xray-core fork](https://github.com/ai-workspace-xstream/Xray-core).
 
+The project includes its own SIGHUP configuration reload implementation, which validates the new configuration before switching the embedded Xray instance and preserves cumulative traffic counters across reloads.
+
+Linux binaries are built with CGO disabled for amd64, arm64, and LoongArch 64-bit (loong64). The loong64 target has been cross-compiled and still requires validation on LoongArch hardware.
+
 ## Features
 
 - **Runtime Metrics**: Memory usage, goroutines, uptime, GC stats
