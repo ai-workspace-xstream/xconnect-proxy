@@ -85,4 +85,4 @@ require (
 	lukechampine.com/blake3 v1.4.1 // indirect
 )
 
-replace github.com/xtls/xray-core => github.com/ai-workspace-xstream/Xray-core v1.260327.1-0.20261212084517-927021fbbfed
+replace github.com/xtls/xray-core => github.com/ai-workspace-xstream/Xray-core v1.260327.1-0.20261212084918-ab9060f588e7
