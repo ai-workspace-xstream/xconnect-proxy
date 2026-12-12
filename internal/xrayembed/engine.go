@@ -22,6 +22,7 @@ import (
 	clog "github.com/xtls/xray-core/common/log"
 	"github.com/xtls/xray-core/core"
 	"github.com/xtls/xray-core/features/stats"
+	_ "github.com/xtls/xray-core/main/distro/all"
 )
 
 var (

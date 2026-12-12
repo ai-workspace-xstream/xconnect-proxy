@@ -1,9 +1,5 @@
 github.com/ai-workspace-xstream/Xray-core v1.260327.1-0.20261015141216-73eb91821bb1 h1:FjjXOmr8S2GkKEsZUuf/gFRjHrnsn+jtkE4oZTGc2As=
 github.com/ai-workspace-xstream/Xray-core v1.260327.1-0.20261015141216-73eb91821bb1/go.mod h1:i/6SMdCj9k/iUlLTMlSOHmaMM+syRv5yh3IiX+OnbQE=
-github.com/ai-workspace-xstream/Xray-core v1.260327.1-0.20261212084517-927021fbbfed h1:9xGuIs9uyy6d1ZuT6NlAHXTtSCwFV9VTARhv60HPbSI=
-github.com/ai-workspace-xstream/Xray-core v1.260327.1-0.20261212084517-927021fbbfed/go.mod h1:i/6SMdCj9k/iUlLTMlSOHmaMM+syRv5yh3IiX+OnbQE=
-github.com/ai-workspace-xstream/Xray-core v1.260327.1-0.20261212084918-ab9060f588e7 h1:6xywvlVfZ+vuLruNaNmBr2Ec2jvT8tj3EeXF21r7yzI=
-github.com/ai-workspace-xstream/Xray-core v1.260327.1-0.20261212084918-ab9060f588e7/go.mod h1:i/6SMdCj9k/iUlLTMlSOHmaMM+syRv5yh3IiX+OnbQE=
 github.com/andybalholm/brotli v1.0.6 h1:Yf9fFpf49Zrxb9NlQaluyE92/+X7UVHlhMNJN2sxfOI=
 github.com/andybalholm/brotli v1.0.6/go.mod h1:fO7iG3H7G2nSZ7m0zPUDn85XEX2GTukHGRSepvi9Eig=
 github.com/apernet/quic-go v0.61.1-0.20260806010916-184d081eef3e h1:5mgtR5gwIgBKMiGI1QdXldZZ+SNor06Nbu1wCBulQBg=
